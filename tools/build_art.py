@@ -91,6 +91,8 @@ def make_materials():
     PALETTE.update({
         "#": pbr_material("Scales", "#e008d6", metallic=0.2, roughness=0.45),
         "*": pbr_material("Gold", "#f2bf3a", metallic=1.0, roughness=0.3),
+        "a": pbr_material("Fruit", "#6a1fb0", roughness=0.35, emission="#8a3dff", strength=1.5),
+        "p": pbr_material("FruitSpeckle", "#c08aff", roughness=0.35),
         "e": pbr_material("Eye", "#ffb22e", emission="#ffa21a", strength=4.0),
         "o": pbr_material("Ember", "#ff6a1a", emission="#ff4a08", strength=3.0),
         "s": pbr_material("Stone", "#161616", roughness=0.85),
@@ -122,6 +124,28 @@ def voxels(bm, layers, below_ground=0):
                 for face in {f for v in cube["verts"] for f in v.link_faces}:
                     face.material_index = PALETTE[char]
 
+def build_food(bm):
+    voxels(bm, ["""
+        ....
+        .aa.
+        .aa.
+        ....
+        """, """
+        .ap.
+        aaaa
+        paaa
+        .aa.
+        """, """
+        ....
+        .pa.
+        .aa.
+        ....
+        """, """
+        ....
+        .wl.
+        ....
+        ....
+        """])
 
 def build_head(bm):
     voxels(bm, ["""
@@ -203,6 +227,10 @@ TILES = {  # one entry per kind in core/board.gd's TILES; a new kind is one buil
     "wall": build_wall,
 }
 
+pickups = {  # things that sit on a cell but aren't the dragon or the ground
+    "food": build_food,
+}
+
 
 # --- Objects and layout ---------------------------------------------------------
 
@@ -237,7 +265,7 @@ def lay_out_kit(scene):
     """One row per registry, so a GLB viewer shows a tidy catalog instead of every piece
     stacked on the origin. Each mesh is still modeled around its own cell's center."""
     spacing = 1.5
-    for row, registry in enumerate([PIECES, TILES]):
+    for row, registry in enumerate([PIECES, TILES, pickups]):
         for column, (name, build) in enumerate(registry.items()):
             make_object(scene, name, build, location=(column * spacing, -row * spacing, 0))
 
