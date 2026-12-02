@@ -11,18 +11,24 @@ const DIRECTIONS := {
 	"ui_left": Vector2i.LEFT,
 	"ui_right": Vector2i.RIGHT,
 }
+const foodHeight := 0.3  # new: lifts the food so it sits on the floor instead of in it
 
-var session := Session.new(GRID)
+var session := Session.new(GRID, randi())  # new: a different seed each game; tests use fixed seeds
 var meshes := {}  # kit piece name -> Mesh, shared by everything that shows it (Flyweight)
 var segments: Array[MeshInstance3D] = []
 var camera := Camera3D.new()
+var foodMarker := MeshInstance3D.new()  # new
+var scoreLabel := Label.new()  # new
 var _clock := 0.0
 
 
 func _ready() -> void:
 	meshes = Stage.load_kit()
 	_build_stage()
+	_build_hud()  # new
 	_draw_dragon()
+	_draw_food()  # new
+	_draw_score()  # new
 
 
 ## Input arrives as events, so even a tap shorter than one frame is never missed.
@@ -38,6 +44,8 @@ func _process(delta: float) -> void:
 		_clock -= TICK_SECONDS
 		session.tick()
 		_draw_dragon()
+		_draw_food()  # new
+		_draw_score()  # new
 	_follow(delta)
 
 
@@ -46,6 +54,32 @@ func _build_stage() -> void:
 	add_child(Stage.new(session.board.tiles, meshes))
 	add_child(camera)
 	camera.position = _center(session.dragon.body[0]) + CAMERA_OFFSET
+	foodMarker.mesh = meshes.get("food", _placeholder_food_mesh())  # new
+	add_child(foodMarker)  # new
+
+
+## new: a CanvasLayer keeps the score drawn flat on top of the 3D view.
+## A CanvasLayer keeps the score drawn flat on top of the 3D view.
+func _build_hud() -> void:
+	var hud := CanvasLayer.new()
+	add_child(hud)
+	hud.add_child(scoreLabel)
+
+	var scoreFont := FontVariation.new()
+	scoreFont.base_font = ThemeDB.fallback_font  # Godot's built-in font
+	scoreFont.variation_embolden = 1.2  # extra thick strokes
+	scoreFont.variation_transform = Transform2D(Vector2(1, 0), Vector2(-0.25, 1), Vector2.ZERO)  # slant
+	scoreFont.spacing_glyph = 3  # spread the letters apart
+
+	scoreLabel.position = Vector2(24, 24)
+	scoreLabel.add_theme_font_override("font", scoreFont)
+	scoreLabel.add_theme_font_size_override("font_size", 40)
+	scoreLabel.add_theme_color_override("font_color", Color("e008d6"))
+	scoreLabel.add_theme_color_override("font_outline_color", Color.BLACK)
+	scoreLabel.add_theme_constant_override("outline_size", 12)
+	scoreLabel.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.5))
+	scoreLabel.add_theme_constant_override("shadow_offset_x", 4)
+	scoreLabel.add_theme_constant_override("shadow_offset_y", 4)
 
 
 ## Ease toward the head each frame, so the camera glides while the dragon steps.
@@ -71,6 +105,26 @@ func _draw_dragon() -> void:
 		segment.mesh = meshes[Kit.Piece.keys()[placed[i][0]].to_lower()]
 		segment.position = _center(cell)
 		segment.rotation.y = placed[i][1] * PI / 2
+
+
+## new
+func _draw_food() -> void:
+	foodMarker.visible = session.food != Session.noFood
+	if foodMarker.visible:
+		foodMarker.position = _center(session.food) + Vector3(0, foodHeight, 0)
+
+
+## new
+func _draw_score() -> void:
+	scoreLabel.text = "Score: %d" % session.score
+
+
+## new. PLACEHOLDER: a plain sphere until tools/build_art.py has a food builder.
+func _placeholder_food_mesh() -> Mesh:
+	var sphere := SphereMesh.new()
+	sphere.radius = 0.3
+	sphere.height = 0.6
+	return sphere
 
 
 func _center(cell: Vector2i) -> Vector3:
