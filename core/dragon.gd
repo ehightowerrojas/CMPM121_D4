@@ -8,7 +8,7 @@ var size: Vector2i
 var body: Array[Vector2i] = []  # head first
 var heading := Vector2i.RIGHT
 var _turns: Array[Vector2i] = []  # turns wait here until the next tick (Command)
-var _pendingGrowth := 0  # cells still to add; the tail waits while this is above zero
+var _pending_growth := 0  # cells still to add; the tail waits while this is above zero
 
 
 func _init(grid_size: Vector2i, length := 4) -> void:
@@ -30,17 +30,16 @@ func turn(direction: Vector2i) -> void:
 
 ## Grow by `amount` cells over the next ticks: the head keeps moving and the tail stays put.
 func grow(amount: int) -> void:
-	_pendingGrowth += amount
+	_pending_growth += amount
 
 
-## Advance one cell, taking the next queued turn first. Wrapping around the grid is a
-## placeholder: once Session ends the run at solid tiles, the dragon never reaches an edge.
+## Advance one cell, taking the next queued turn first. There is no wrapping: Session
+## ends the run when the head reaches a solid tile, so the dragon never leaves the grid.
 func tick() -> void:
 	if not _turns.is_empty():
 		heading = _turns.pop_front()
-	var head := body[0] + heading
-	body.push_front(Vector2i(posmod(head.x, size.x), posmod(head.y, size.y)))
-	if _pendingGrowth > 0:
-		_pendingGrowth -= 1
+	body.push_front(body[0] + heading)
+	if _pending_growth > 0:
+		_pending_growth -= 1
 	else:
 		body.pop_back()

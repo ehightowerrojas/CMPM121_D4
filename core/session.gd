@@ -4,45 +4,63 @@
 class_name Session
 extends RefCounted
 
-const growPerBite := 1
-const pointsPerBite := 1
-const noFood := Vector2i(-1, -1)  # every free cell is body: nowhere left to place food
+const GROW_PER_BITE := 1
+const POINTS_PER_BITE := 1
+const NO_FOOD := Vector2i(-1, -1)  # every free cell is body: nowhere left to place food
 
 var board: Board
 var dragon: Dragon
-var food := noFood
+var food := NO_FOOD
 var score := 0
-var _gridSize: Vector2i
+var started := false  # nothing moves until the first arrow key
+var over := false  # true once the dragon crashes; the run is finished
+var _grid_size: Vector2i
 var _rng := RandomNumberGenerator.new()
 
 
-## The same rngSeed always gives the same food placements, so tests can predict them.
-func _init(grid_size: Vector2i, rngSeed := 0) -> void:
-	_gridSize = grid_size
+## The same rng_seed always gives the same food placements, so tests can predict them.
+func _init(grid_size: Vector2i, rng_seed := 0) -> void:
+	_grid_size = grid_size
 	board = Board.bordered(grid_size)
 	dragon = Dragon.new(grid_size)
-	_rng.seed = rngSeed
-	food = _placeFood()
+	_rng.seed = rng_seed
+	food = _place_food()
 
 
-## One step of the rules. TODO for Step 2: collisions with the dragon's own body and
-## with solid tiles (board.is_solid).
+## The player's arrow key. The first one starts the run, even if the dragon is already
+## heading that way (Dragon.turn ignores that key, but the run still starts).
+func turn(direction: Vector2i) -> void:
+	if over:
+		return
+	started = true
+	dragon.turn(direction)
+
+
+## One step of the rules. The dragon moves first, then we check where its head landed.
+## By then the tail has already left its cell, so chasing your own tail is safe. While
+## the dragon is growing, the tail stays put, so running into it is a crash.
 func tick() -> void:
+	if not started or over:
+		return
 	dragon.tick()
-	if dragon.body[0] == food:
-		score += pointsPerBite
-		dragon.grow(growPerBite)
-		food = _placeFood()
+	var head := dragon.body[0]
+	if board.is_solid(head) or dragon.body.count(head) > 1:
+		over = true
+		return
+	if head == food:
+		score += POINTS_PER_BITE
+		dragon.grow(GROW_PER_BITE)
+		food = _place_food()
 
 
-## A random cell that is neither solid nor part of the dragon, or noFood if none is left.
-func _placeFood() -> Vector2i:
-	var freeCells: Array[Vector2i] = []
-	for y in _gridSize.y:
-		for x in _gridSize.x:
+## A random cell that is neither solid nor part of the dragon, or NO_FOOD if none is left.
+func _place_food() -> Vector2i:
+	var free_cells: Array[Vector2i] = []
+	for y in _grid_size.y:
+		for x in _grid_size.x:
 			var cell := Vector2i(x, y)
 			if not board.is_solid(cell) and not dragon.body.has(cell):
-				freeCells.append(cell)
-	if freeCells.is_empty():
-		return noFood
-	return freeCells[_rng.randi_range(0, freeCells.size() - 1)]
+				free_cells.append(cell)
+	if free_cells.is_empty():
+		return NO_FOOD
+	return free_cells[_rng.randi_range(0, free_cells.size() - 1)]

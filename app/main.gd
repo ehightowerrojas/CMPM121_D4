@@ -11,31 +11,43 @@ const DIRECTIONS := {
 	"ui_left": Vector2i.LEFT,
 	"ui_right": Vector2i.RIGHT,
 }
-const foodHeight := 0.3  # new: lifts the food so it sits on the floor instead of in it
 
-var session := Session.new(GRID, randi())  # new: a different seed each game; tests use fixed seeds
+var session := Session.new(GRID, randi())  # a different seed each game; tests use fixed seeds
 var meshes := {}  # kit piece name -> Mesh, shared by everything that shows it (Flyweight)
 var segments: Array[MeshInstance3D] = []
 var camera := Camera3D.new()
-var foodMarker := MeshInstance3D.new()  # new
-var scoreLabel := Label.new()  # new
+var food_marker := MeshInstance3D.new()
+var score_label := Label.new()
+var message_label := Label.new()  # "press a key", "game over"
 var _clock := 0.0
 
 
 func _ready() -> void:
 	meshes = Stage.load_kit()
 	_build_stage()
-	_build_hud()  # new
+	_build_hud()
 	_draw_dragon()
-	_draw_food()  # new
-	_draw_score()  # new
+	_draw_food()
+	_draw_score()
 
 
 ## Input arrives as events, so even a tap shorter than one frame is never missed.
 func _unhandled_input(event: InputEvent) -> void:
+	if session.over and event.is_action_pressed("ui_accept"):
+		_restart()
+		return
 	for action in DIRECTIONS:
 		if event.is_action_pressed(action):
-			session.dragon.turn(DIRECTIONS[action])
+			session.turn(DIRECTIONS[action])
+
+
+## A fresh Session; the stage stays, because every run uses the same bordered board.
+func _restart() -> void:
+	session = Session.new(GRID, randi())
+	_clock = 0.0
+	_draw_dragon()
+	_draw_food()
+	_draw_score()
 
 
 func _process(delta: float) -> void:
@@ -44,9 +56,10 @@ func _process(delta: float) -> void:
 		_clock -= TICK_SECONDS
 		session.tick()
 		_draw_dragon()
-		_draw_food()  # new
-		_draw_score()  # new
+		_draw_food()
+		_draw_score()
 	_follow(delta)
+	_draw_message()
 
 
 ## Sky, light, and tiles live in app/stage.gd; the camera follows the head.
@@ -54,32 +67,42 @@ func _build_stage() -> void:
 	add_child(Stage.new(session.board.tiles, meshes))
 	add_child(camera)
 	camera.position = _center(session.dragon.body[0]) + CAMERA_OFFSET
-	foodMarker.mesh = meshes.get("food", _placeholder_food_mesh())  # new
-	add_child(foodMarker)  # new
+	food_marker.mesh = meshes["food"]
+	add_child(food_marker)
 
 
-## new: a CanvasLayer keeps the score drawn flat on top of the 3D view.
 ## A CanvasLayer keeps the score drawn flat on top of the 3D view.
 func _build_hud() -> void:
 	var hud := CanvasLayer.new()
 	add_child(hud)
-	hud.add_child(scoreLabel)
+	hud.add_child(score_label)
 
-	var scoreFont := FontVariation.new()
-	scoreFont.base_font = ThemeDB.fallback_font  # Godot's built-in font
-	scoreFont.variation_embolden = 1.2  # extra thick strokes
-	scoreFont.variation_transform = Transform2D(Vector2(1, 0), Vector2(-0.25, 1), Vector2.ZERO)  # slant
-	scoreFont.spacing_glyph = 3  # spread the letters apart
+	var score_font := FontVariation.new()
+	score_font.base_font = ThemeDB.fallback_font  # Godot's built-in font
+	score_font.variation_embolden = 1.2  # extra thick strokes
+	# slant the letters
+	score_font.variation_transform = Transform2D(Vector2(1, 0), Vector2(-0.25, 1), Vector2.ZERO)
+	score_font.spacing_glyph = 3  # spread the letters apart
 
-	scoreLabel.position = Vector2(24, 24)
-	scoreLabel.add_theme_font_override("font", scoreFont)
-	scoreLabel.add_theme_font_size_override("font_size", 40)
-	scoreLabel.add_theme_color_override("font_color", Color("e008d6"))
-	scoreLabel.add_theme_color_override("font_outline_color", Color.BLACK)
-	scoreLabel.add_theme_constant_override("outline_size", 12)
-	scoreLabel.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.5))
-	scoreLabel.add_theme_constant_override("shadow_offset_x", 4)
-	scoreLabel.add_theme_constant_override("shadow_offset_y", 4)
+	score_label.position = Vector2(24, 24)
+	score_label.add_theme_font_override("font", score_font)
+	score_label.add_theme_font_size_override("font_size", 40)
+	score_label.add_theme_color_override("font_color", Color("e008d6"))
+	score_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	score_label.add_theme_constant_override("outline_size", 12)
+	score_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.5))
+	score_label.add_theme_constant_override("shadow_offset_x", 4)
+	score_label.add_theme_constant_override("shadow_offset_y", 4)
+
+	hud.add_child(message_label)
+	message_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	message_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	message_label.add_theme_font_override("font", score_font)
+	for setting in ["font_color", "font_outline_color", "font_shadow_color"]:
+		message_label.add_theme_color_override(setting, score_label.get_theme_color(setting))
+	message_label.add_theme_constant_override("outline_size", 12)
+	message_label.add_theme_font_size_override("font_size", 48)
 
 
 ## Ease toward the head each frame, so the camera glides while the dragon steps.
@@ -107,24 +130,23 @@ func _draw_dragon() -> void:
 		segment.rotation.y = placed[i][1] * PI / 2
 
 
-## new
 func _draw_food() -> void:
-	foodMarker.visible = session.food != Session.noFood
-	if foodMarker.visible:
-		foodMarker.position = _center(session.food) + Vector3(0, foodHeight, 0)
+	food_marker.visible = session.food != Session.NO_FOOD
+	if food_marker.visible:
+		food_marker.position = _center(session.food)
 
 
-## new
 func _draw_score() -> void:
-	scoreLabel.text = "Score: %d" % session.score
+	score_label.text = "Score: %d" % session.score
 
 
-## new. PLACEHOLDER: a plain sphere until tools/build_art.py has a food builder.
-func _placeholder_food_mesh() -> Mesh:
-	var sphere := SphereMesh.new()
-	sphere.radius = 0.3
-	sphere.height = 0.6
-	return sphere
+func _draw_message() -> void:
+	if session.over:
+		message_label.text = "Game over\nScore: %d\nPress Enter to play again" % session.score
+	elif not session.started:
+		message_label.text = "Press an arrow key to start"
+	else:
+		message_label.text = ""
 
 
 func _center(cell: Vector2i) -> Vector3:

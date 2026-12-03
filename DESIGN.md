@@ -29,22 +29,25 @@ already here from the starter; keep them accurate as you change things.
 | tile kind | what a cell is made of, such as `floor` or `wall` | `Board.TILES`, `TILES` in `tools/build_art.py` |
 | piece | one model in the kit: head, straight, turn, tail | `Kit.Piece`, `PIECES` in `tools/build_art.py` |
 | food | the one fruit on the board; the head entering its cell eats it | `Session.food`, `"food"` in `pickups` in `tools/build_art.py` |
-| free cell | a cell that is not solid and not part of the dragon; the only place food can appear | `Session._placeFood()` |
-| no food | the value `food` holds when no free cell is left (the board is full) | `Session.noFood` |
-| grow per bite | how many cells the dragon grows for each fruit it eats | `Session.growPerBite` |
-| pending growth | cells the dragon still has to grow; while above zero, the tail stays put each tick | `Dragon._pendingGrowth`, `Dragon.grow()` |
-| score | points earned this session; goes up by `pointsPerBite` for each fruit | `Session.score`, `Session.pointsPerBite` |
-| seed | the number a random number generator starts from; the same seed always places food in the same cells | `rngSeed` in `Session._init()`, `Session._rng` |
+| free cell | a cell that is not solid and not part of the dragon; the only place food can appear | `Session._place_food()` |
+| no food | the value `food` holds when no free cell is left (the board is full) | `Session.NO_FOOD` |
+| grow per bite | how many cells the dragon grows for each fruit it eats | `Session.GROW_PER_BITE` |
+| pending growth | cells the dragon still has to grow; while above zero, the tail stays put each tick | `Dragon._pending_growth`, `Dragon.grow()` |
+| score | points earned this session; goes up by `POINTS_PER_BITE` for each fruit | `Session.score`, `Session.POINTS_PER_BITE` |
+| seed | the number a random number generator starts from; the same seed always places food in the same cells | `rng_seed` in `Session._init()`, `Session._rng` |
 | pickup | a model that sits on a cell but is neither part of the dragon nor a tile | `pickups` in `tools/build_art.py` |
 | palette | the voxel characters a builder can draw with, each mapped to a material | `PALETTE`, `make_materials()` in `tools/build_art.py` |
-| HUD | text drawn flat over the 3D view, such as the score | `_build_hud()`, `scoreLabel` in `app/main.gd` |
+| HUD | text drawn flat over the 3D view, such as the score | `_build_hud()`, `score_label` in `app/main.gd` |
+| started | whether the run has begun; nothing moves until the first arrow key | `Session.started`, `Session.turn()` |
+| crash | the head entering a solid tile or its own body; ends the run (the cell the tail is leaving is safe) | `Session.tick()` |
+| over | whether the run has ended in a crash; Enter starts a new session | `Session.over`, `_restart()` in `app/main.gd` |
 
 ## Where things live
 
 - **Rules** live in `core/`. These are plain `RefCounted` classes with no Nodes and no
   engine callbacks, so tests can run them without opening a scene. `Dragon` owns
   movement, turning, and growth. `Session` owns every rule that needs the dragon plus
-  something else: food, eating, and score (and, from Step 2, collisions).
+  something else: starting, food, eating, score, and crashes.
 - **Drawing** lives in `app/`. `app/main.gd` keeps the clock, passes keys to the
   session, and draws whatever the session holds. It never decides a rule.
   `app/stage.gd` builds the sky, light, and tiles.
@@ -100,4 +103,4 @@ versions we run (Godot 4.7, Blender 5.2). Add a row when a decision depends on o
 | Claim | Source (link) | How we checked it |
 | --- | --- | --- |
 | Base Color, Metallic, and Roughness set on a Principled BSDF are exported to glTF | [Blender manual, glTF 2.0: Exported Materials](https://docs.blender.org/manual/en/latest/addons/import_export/scene_gltf2.html) | 
-| An emission color whose strength takes it above 1.0 is exported using the `KHR_materials_emissive_strength` extension, which is how the fruit's glow survives export | [Blender manual, glTF 2.0: Emissive](https://docs.blender.org/manual/en/latest/addons/import_export/scene_gltf2.html) | 
+| An emission color whose strength takes it above 1.0 is exported using the `KHR_materials_emissive_strength` extension, which is how the fruit's glow survives export | [Blender manual, glTF 2.0: Emissive](https://docs.blender.org/manual/en/latest/addons/import_export/scene_gltf2.html) |
