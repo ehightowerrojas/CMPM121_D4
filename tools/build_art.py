@@ -89,10 +89,11 @@ def srgb(hex_code):
 def make_materials():
     """One material per voxel character. Runs after reset_scene(), which would erase them."""
     PALETTE.update({
-        "#": pbr_material("Scales", "#e008d6", metallic=0.2, roughness=0.45),
+        "#": pbr_material("Scales", "#018AE6", metallic=0.2, roughness=0.45),
         "*": pbr_material("Gold", "#f2bf3a", metallic=1.0, roughness=0.3),
         "a": pbr_material("Fruit", "#6a1fb0", roughness=0.35, emission="#8a3dff", strength=1.5),
         "p": pbr_material("FruitSpeckle", "#c08aff", roughness=0.35),
+        "m": pbr_material("Mane", "#fff1d6", roughness=0.8),
         "e": pbr_material("Eye", "#ffb22e", emission="#ffa21a", strength=4.0),
         "o": pbr_material("Ember", "#ff6a1a", emission="#ff4a08", strength=3.0),
         "s": pbr_material("Stone", "#161616", roughness=0.85),
@@ -109,20 +110,25 @@ def make_materials():
 
 def voxels(bm, layers, below_ground=0):
     """Add one cube per palette character. Each layer is a top-down view of the cell,
-    from the ground up: the top row is the front (+Y), the bottom row is the back."""
+    from the ground up: the top row is the front (+Y), the bottom row is the back.
+    A drawing bigger than VOXELS x VOXELS overhangs the cell: extra columns spread out
+    evenly to both sides, and extra rows reach forward, so the back row always sits on
+    the cell's back edge where the piece behind joins it."""
     for z, layer in enumerate(layers):
-        for row, line in enumerate(layer.split()):
+        lines = layer.split()
+        for row, line in enumerate(lines):
             for column, char in enumerate(line):
                 if char not in PALETTE:
                     continue
                 center = (
-                    (column + 0.5) / VOXELS - 0.5,
-                    0.5 - (row + 0.5) / VOXELS,
+                    (column + 0.5 - len(line) / 2) / VOXELS,
+                    (len(lines) - row - 0.5) / VOXELS - 0.5,
                     (z - below_ground + 0.5) / VOXELS,
                 )
                 cube = bmesh.ops.create_cube(bm, size=1 / VOXELS, matrix=Matrix.Translation(center))
                 for face in {f for v in cube["verts"] for f in v.link_faces}:
                     face.material_index = PALETTE[char]
+
 
 def build_food(bm):
     voxels(bm, ["""
@@ -148,21 +154,50 @@ def build_food(bm):
         """])
 
 def build_head(bm):
+    """A big Japanese-dragon head: 6 x 6 voxels, so it overhangs the cell forward and to
+    both sides. The back row keeps the body's middle two voxels, where the neck joins."""
     voxels(bm, ["""
-        .##.
-        ####
-        ####
-        .##.
+        ..##..
+        .####.
+        .####.
+        .####.
+        ..##..
+        ..##..
         """, """
-        ....
-        e##e
-        .##.
-        .##.
+        .####.
+        *####*
+        *####*
+        .####.
+        ..##..
+        ..##..
         """, """
-        ....
-        ....
-        *..*
-        ....
+        ..##..
+        .####.
+        .e##e.
+        .####.
+        .m##m.
+        ..##..
+        """, """
+        ......
+        ..##..
+        .*##*.
+        .*##*.
+        .m..m.
+        ......
+        """, """
+        ......
+        ......
+        ......
+        .*..*.
+        .m..m.
+        ......
+        """, """
+        ......
+        ......
+        ......
+        ......
+        .*..*.
+        ......
         """])
 
 
@@ -173,10 +208,15 @@ def build_straight(bm):
         .##.
         .##.
         """, """
+        .##.
+        .##.
+        .##.
+        .##.
+        """, """
+        ..m.
         ....
-        .*..
+        ..m.
         ....
-        .*..
         """])
 
 
@@ -186,6 +226,16 @@ def build_turn(bm):
         .###
         .###
         .##.
+        """, """
+        ....
+        .###
+        .###
+        .##.
+        """, """
+        ....
+        ..m.
+        ....
+        ....
         """])
 
 
@@ -194,7 +244,12 @@ def build_tail(bm):
         .##.
         .##.
         ..#.
-        ..o.
+        .mm.
+        """, """
+        .##.
+        ..#.
+        ....
+        .m..
         """])
 
 
