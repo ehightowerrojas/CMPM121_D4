@@ -12,7 +12,7 @@ var board: Board
 var dragon: Dragon
 var food := NO_FOOD
 var score := 0
-var started := false  # nothing moves until the first arrow key
+var started := false  # nothing moves until the first movement input
 var over := false  # true once the dragon crashes; the run is finished
 var _grid_size: Vector2i
 var _rng := RandomNumberGenerator.new()
@@ -27,7 +27,7 @@ func _init(grid_size: Vector2i, rng_seed := 0) -> void:
 	food = _place_food()
 
 
-## The player's arrow key. The first one starts the run, even if the dragon is already
+## The player's movement input. The first one starts the run, even if the dragon is already
 ## heading that way (Dragon.turn ignores that key, but the run still starts).
 func turn(direction: Vector2i) -> void:
 	if over:

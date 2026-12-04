@@ -11,6 +11,12 @@ const DIRECTIONS := {
 	"ui_left": Vector2i.LEFT,
 	"ui_right": Vector2i.RIGHT,
 }
+const WASD_DIRECTIONS := {
+	KEY_W: Vector2i.UP,
+	KEY_S: Vector2i.DOWN,
+	KEY_A: Vector2i.LEFT,
+	KEY_D: Vector2i.RIGHT,
+}
 
 var session := Session.new(GRID, randi())  # a different seed each game; tests use fixed seeds
 var meshes := {}  # kit piece name -> Mesh, shared by everything that shows it (Flyweight)
@@ -39,6 +45,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	for action in DIRECTIONS:
 		if event.is_action_pressed(action):
 			session.turn(DIRECTIONS[action])
+			return
+	if event is InputEventKey and event.pressed and not event.echo:
+		if WASD_DIRECTIONS.has(event.physical_keycode):
+			session.turn(WASD_DIRECTIONS[event.physical_keycode])
 
 
 ## A fresh Session; the stage stays, because every run uses the same bordered board.
@@ -144,7 +154,7 @@ func _draw_message() -> void:
 	if session.over:
 		message_label.text = "Game over\nScore: %d\nPress Enter to play again" % session.score
 	elif not session.started:
-		message_label.text = "Press an arrow key to start"
+		message_label.text = "Press WASD or an arrow key to start"
 	else:
 		message_label.text = ""
 
