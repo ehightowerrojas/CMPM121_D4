@@ -19,10 +19,10 @@ var _rng := RandomNumberGenerator.new()
 
 
 ## The same rng_seed always gives the same food placements, so tests can predict them.
-func _init(grid_size: Vector2i, rng_seed := 0) -> void:
-	_grid_size = grid_size
-	board = Board.bordered(grid_size)
-	dragon = Dragon.new(grid_size)
+func _init(grid_size: Vector2i, rng_seed := 0, level_board: Board = null) -> void:
+	board = Board.bordered(grid_size) if level_board == null else level_board
+	_grid_size = board.size
+	dragon = Dragon.new(_grid_size)
 	_rng.seed = rng_seed
 	food = _place_food()
 

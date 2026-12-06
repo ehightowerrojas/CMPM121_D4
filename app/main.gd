@@ -18,7 +18,10 @@ const WASD_DIRECTIONS := {
 	KEY_D: Vector2i.RIGHT,
 }
 
-var session := Session.new(GRID, randi())  # a different seed each game; tests use fixed seeds
+var level_paths := Level.paths()
+var level_index := 0
+var session: Session
+var stage: Stage
 var meshes := {}  # kit piece name -> Mesh, shared by everything that shows it (Flyweight)
 var segments: Array[MeshInstance3D] = []
 var camera := Camera3D.new()
@@ -29,6 +32,7 @@ var _clock := 0.0
 
 
 func _ready() -> void:
+	session = _new_session()
 	meshes = Stage.load_kit()
 	_build_stage()
 	_build_hud()
@@ -37,8 +41,37 @@ func _ready() -> void:
 	_draw_score()
 
 
+func _new_session() -> Session:
+	if not level_paths.is_empty():
+		var board := Level.load_board(level_paths[level_index])
+		if board != null:
+			return Session.new(board.size, randi(), board)
+
+	push_warning("Could not load a text level; using the default board.")
+	return Session.new(GRID, randi())
+
+
+func _next_level() -> void:
+	if level_paths.size() < 2:
+		return
+
+	level_index = (level_index + 1) % level_paths.size()
+
+	_restart()
+
+	remove_child(stage)
+	stage.queue_free()
+
+	stage = Stage.new(session.board.tiles, meshes)
+	add_child(stage)
+
+
 ## Input arrives as events, so even a tap shorter than one frame is never missed.
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.physical_keycode == KEY_N:
+			_next_level()
+			return
 	if session.over and event.is_action_pressed("ui_accept"):
 		_restart()
 		return
@@ -53,8 +86,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## A fresh Session; the stage stays, because every run uses the same bordered board.
 func _restart() -> void:
-	session = Session.new(GRID, randi())
+	session = _new_session()
 	_clock = 0.0
+	camera.position = _center(session.dragon.body[0]) + CAMERA_OFFSET
 	_draw_dragon()
 	_draw_food()
 	_draw_score()
@@ -74,7 +108,8 @@ func _process(delta: float) -> void:
 
 ## Sky, light, and tiles live in app/stage.gd; the camera follows the head.
 func _build_stage() -> void:
-	add_child(Stage.new(session.board.tiles, meshes))
+	stage = Stage.new(session.board.tiles, meshes)
+	add_child(stage)
 	add_child(camera)
 	camera.position = _center(session.dragon.body[0]) + CAMERA_OFFSET
 	food_marker.mesh = meshes["food"]
@@ -147,12 +182,20 @@ func _draw_food() -> void:
 
 
 func _draw_score() -> void:
-	score_label.text = "Score: %d" % session.score
+	var level_name := "Courtyard"
+
+	if not level_paths.is_empty():
+		level_name = level_paths[level_index].get_file().get_basename()
+		level_name = level_name.substr(3).replace("_", " ").capitalize()
+
+	score_label.text = "%s\nScore: %d\nN: Next Level" % [level_name, session.score]
 
 
 func _draw_message() -> void:
 	if session.over:
-		message_label.text = "Game over\nScore: %d\nPress Enter to play again" % session.score
+		message_label.text = (
+			"Game over\nScore: %d\nPress Enter to retry\nPress N for next level" % session.score
+		)
 	elif not session.started:
 		message_label.text = "Press WASD or an arrow key to start"
 	else:

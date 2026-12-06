@@ -8,14 +8,30 @@ to learn where your project is headed. Replace each _italic prompt_.
 A magenta Japanese-style dragon, with a big horned, whiskered head and a long slim body,
 winds across a dark stone courtyard patched with purple moss. It eats glowing purple
 fruit and grows one segment longer with each one. Playing should feel ferocious and snappy. 
+
 ## Menu choices
 
 Two items from two different groups (see the D4 guide's "The menu" tab).
 
 | Item | Group | Done when (in your words) |
 | --- | --- | --- |
-| _item_ | _group_ | _what you will be able to show_ |
-| _item_ | _group_ | _what you will be able to show_ |
+| Levels in text files | Language | At least three playable maps are loaded from text files using a shared tile legend. Adding a map requires no GDScript changes. Tests load every map and verify that the dragon's starting area is clear. |
+| Sound as code | Content | A Python script generates three distinct sound effects for starting a run, collecting fruit, and crashing. Each sound is played in response to a signal emitted by Session. |
+
+## Menu item: Levels in text files (Language)
+
+The levels folder contains three playable maps: Courtyard, Pillars, and Maze.
+
+Each character in a level file represents a tile kind. The shared legend and parser live in core/level.gd. The parser creates a Board, which is passed to Session.
+
+The game discovers .txt files automatically and the player presses N to cycle through them. Enter restarts
+the current level after a crash.
+
+Adding another level requires only a new text file, not a change to the gameplay code.
+
+The tests in tests/level_test.gd verify that every level loads, the dragon's starting cells are clear, food spawns correctly, and malformed levels are rejected.
+
+Pattern: data-driven content and an external domain-specific language for level layouts.
 
 ## Words we use
 
