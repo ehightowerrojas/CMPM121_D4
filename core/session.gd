@@ -3,6 +3,9 @@
 ## run into) belong here, so Dragon stays about movement and app/ only draws.
 class_name Session
 extends RefCounted
+signal run_started
+signal ate
+signal crashed
 
 const GROW_PER_BITE := 1
 const POINTS_PER_BITE := 1
@@ -32,8 +35,13 @@ func _init(grid_size: Vector2i, rng_seed := 0, level_board: Board = null) -> voi
 func turn(direction: Vector2i) -> void:
 	if over:
 		return
+
+	var first_input := not started
 	started = true
 	dragon.turn(direction)
+
+	if first_input:
+		run_started.emit()
 
 
 ## One step of the rules. The dragon moves first, then we check where its head landed.
@@ -42,15 +50,20 @@ func turn(direction: Vector2i) -> void:
 func tick() -> void:
 	if not started or over:
 		return
+
 	dragon.tick()
 	var head := dragon.body[0]
+
 	if board.is_solid(head) or dragon.body.count(head) > 1:
 		over = true
+		crashed.emit()
 		return
+
 	if head == food:
 		score += POINTS_PER_BITE
 		dragon.grow(GROW_PER_BITE)
 		food = _place_food()
+		ate.emit()
 
 
 ## A random cell that is neither solid nor part of the dragon, or NO_FOOD if none is left.

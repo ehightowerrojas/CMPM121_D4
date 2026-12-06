@@ -33,6 +33,23 @@ The tests in tests/level_test.gd verify that every level loads, the dragon's sta
 
 Pattern: data-driven content and an external domain-specific language for level layouts.
 
+## Menu item: Sound as code (Content)
+
+All sound effects are synthesized by tools/build_sfx.py. Running deno task sfx regenerates the WAV files in sfx/.
+
+The three sound effects are:
+- Start: a rising chime when a run begins.
+- Fruit: a bright bell when the dragon eats.
+- Crash: a descending impact when a run ends.
+
+Session emits run_started, ate, and crashed signals. The adapter connects these signals to AudioStreamPlayer objects and reconnects them whenever a new Session is created.
+
+The core never references an audio player or decides how an event should sound.
+
+Pattern: Observer. The gameplay core reports events without depending on the systems that respond to them.
+
+This also demonstrates single responsibility and dependency inversion, since sound playback belongs to the adapter rather than the rules.
+
 ## Words we use
 
 Each word your project uses, what it means, and where it lives in code. A few are
@@ -153,3 +170,6 @@ versions we run (Godot 4.7, Blender 5.2). Add a row when a decision depends on o
 | --- | --- | --- |
 | Base Color, Metallic, and Roughness set on a Principled BSDF are exported to glTF | [Blender manual, glTF 2.0: Exported Materials](https://docs.blender.org/manual/en/latest/addons/import_export/scene_gltf2.html) | Blue scales with white glowing horns.
 | An emission color whose strength takes it above 1.0 is exported using the `KHR_materials_emissive_strength` extension, which is how the fruit's glow survives export | [Blender manual, glTF 2.0: Emissive](https://docs.blender.org/manual/en/latest/addons/import_export/scene_gltf2.html) |
+| Non-resource level files can be read using FileAccess | [Godot 4.7 FileAccess](https://docs.godotengine.org/en/4.7/classes/class_fileaccess.html) | Check all three levels in the native and web builds. |
+| Signals allow listeners to react to events without directly referencing each other | [Godot 4.7 Signal](https://docs.godotengine.org/en/4.7/classes/class_signal.html) | Run the gameplay signal test. |
+| AudioStreamPlayer plays non-positional audio | [Godot 4.7 AudioStreamPlayer](https://docs.godotengine.org/en/4.7/classes/class_audiostreamplayer.html) | Listen for all three sound effects during gameplay. |

@@ -28,6 +28,9 @@ var camera := Camera3D.new()
 var food_marker := MeshInstance3D.new()
 var score_label := Label.new()
 var message_label := Label.new()  # "press a key", "game over"
+var start_sound := AudioStreamPlayer.new()
+var fruit_sound := AudioStreamPlayer.new()
+var crash_sound := AudioStreamPlayer.new()
 var _clock := 0.0
 
 
@@ -36,6 +39,8 @@ func _ready() -> void:
 	meshes = Stage.load_kit()
 	_build_stage()
 	_build_hud()
+	_build_audio()
+	_connect_audio()
 	_draw_dragon()
 	_draw_food()
 	_draw_score()
@@ -86,7 +91,13 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## A fresh Session; the stage stays, because every run uses the same bordered board.
 func _restart() -> void:
+	start_sound.stop()
+	fruit_sound.stop()
+	crash_sound.stop()
+
 	session = _new_session()
+	_connect_audio()
+
 	_clock = 0.0
 	camera.position = _center(session.dragon.body[0]) + CAMERA_OFFSET
 	_draw_dragon()
@@ -204,3 +215,23 @@ func _draw_message() -> void:
 
 func _center(cell: Vector2i) -> Vector3:
 	return Vector3(cell.x + 0.5, 0, cell.y + 0.5)
+
+
+func _build_audio() -> void:
+	start_sound.stream = preload("res://sfx/start.wav")
+	fruit_sound.stream = preload("res://sfx/fruit.wav")
+	crash_sound.stream = preload("res://sfx/crash.wav")
+
+	start_sound.volume_db = -8.0
+	fruit_sound.volume_db = -6.0
+	crash_sound.volume_db = -5.0
+
+	add_child(start_sound)
+	add_child(fruit_sound)
+	add_child(crash_sound)
+
+
+func _connect_audio() -> void:
+	session.run_started.connect(func(): start_sound.play())
+	session.ate.connect(func(): fruit_sound.play())
+	session.crashed.connect(func(): crash_sound.play())
